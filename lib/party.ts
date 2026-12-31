@@ -123,6 +123,7 @@ export class Party {
   snapshot(token: string | null): Snapshot {
     const me = token ? this.players.get(token) : undefined;
     const since = Date.now() - INVITABLE_MS;
+    const present = [...this.players.values()].filter((p) => p.seen >= since);
     return {
       v: this.v,
       url: this.url,
@@ -136,9 +137,8 @@ export class Party {
             invites: this.invites.filter((i) => i.singers[0]!.id === me.id || (i.singers[1]!.id === me.id && !i.refused)),
           }
         : null,
-      players: this.players.size,
-      people: [...this.players.values()]
-        .filter((p) => p.seen >= since)
+      players: present.length,
+      people: present
         .map(({ id, name }) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt')),
       stage: this.publicStage(),
@@ -269,7 +269,7 @@ export class Party {
       case 'reset':
         this.performances = [];
         if (action.queue) {
-          this.players.forEach((p) => (p.sung = 0));
+          this.players.clear(); // festa nova: quem quiser entra de novo
           this.queue = [];
           this.invites = [];
         }

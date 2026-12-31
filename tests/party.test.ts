@@ -329,7 +329,7 @@ describe('pódio', () => {
 });
 
 it('zera só os pontos ou a festa toda', () => {
-  const { tv, add, sing, stage, ranking, queue } = setup('Ana', 'Bia');
+  const { party, tokens, tv, add, sing, stage, ranking, queue } = setup('Ana', 'Bia');
   tv({ type: 'on' });
   add(0, 1);
   sing(0, 50);
@@ -341,9 +341,20 @@ it('zera só os pontos ou a festa toda', () => {
   expect(ranking()).toEqual([]);
   stage('calling');
   expect(queue()).toHaveLength(1);
-  tv({ type: 'reset', queue: true });
+  expect(party.snapshot(null).players).toBe(2);
+
+  tv({ type: 'reset', queue: true }); // festa nova: nem as pessoas ficam
   stage('idle');
   expect(queue()).toEqual([]);
+  expect(party.snapshot(tokens[0]!)).toMatchObject({ me: null, players: 0, people: [] });
+  expect(party.act({ type: 'join', name: 'Ana' }, null, false).token).toBeTruthy();
+});
+
+it('conta só quem apareceu na última hora', () => {
+  const { party, tokens } = setup('Ana', 'Beto');
+  vi.advanceTimersByTime(61 * 60_000);
+  party.touch(tokens[1]!);
+  expect(party.snapshot(null)).toMatchObject({ players: 1, people: [{ name: 'Beto' }] });
 });
 
 describe('permissões', () => {

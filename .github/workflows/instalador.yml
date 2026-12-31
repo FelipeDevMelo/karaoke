@@ -35,6 +35,25 @@ jobs:
           Write-Host "Instalado em $($app.FullName)"
           node scripts/smoke.mjs $app.FullName
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      # Gera uma versão 99 de mentira e deixa o app instalado se atualizar para ela pelo botão da TV.
+      - name: Atualizar o app instalado
+        shell: pwsh
+        env:
+          KARAOKE_SEM_TUNEL: '1'
+        run: |
+          npm version 99.0.0 --no-git-tag-version
+          # O app reaberto pelo instalador não herda KARAOKE_SEM_TUNEL: sem o cloudflared, nada vai para a internet.
+          Copy-Item "$env:SystemRoot/System32/whoami.exe" build/cloudflared.exe -Force
+          npx electron-builder --win --x64 --publish never -c.directories.output=dist-99
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $app = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Karaoke.exe | Select-Object -First 1
+          node scripts/update-smoke.mjs $app.FullName dist-99 99.0.0
+          $code = $LASTEXITCODE
+          $installed = (Get-Item $app.FullName).VersionInfo.ProductVersion
+          taskkill /im Karaoke.exe /t /f
+          Write-Host "Versao instalada: $installed"
+          if ($code -ne 0 -or $installed -notlike '99.0.0*') { exit 1 }
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: Karaoke-Sem-Instalar

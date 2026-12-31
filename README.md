@@ -16,7 +16,7 @@ O PC e os celulares precisam de internet. Não precisam estar na mesma rede.
 
 F11 alterna a tela cheia. *Sair* fecha o app; a fila e o ranking ficam salvos. O QR Code muda a cada vez que o app abre.
 
-O app se atualiza sozinho: baixa a versão nova enquanto está aberto e instala ao fechar.
+O app se atualiza sozinho: a TV mostra o download e, quando termina, **Atualizar agora** fecha, instala e abre de novo. Sem tocar no botão, a versão nova é instalada ao fechar.
 
 ## Regras
 

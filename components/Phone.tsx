@@ -12,7 +12,7 @@ export function Phone() {
   if (!state) return <main className="phone"><p className="boot">Entrando na festa...</p></main>;
   return (
     <main className="phone">
-      {!online && <p className="offline" role="status">Sem conexão. Tentando voltar...</p>}
+      {!online && <p className="offline" role="status">Sem conexão. Tentando voltar... Se demorar, lê o QR Code da TV de novo.</p>}
       {state.me ? <Home state={state} me={state.me} send={send} /> : <JoinForm send={send} />}
     </main>
   );

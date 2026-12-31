@@ -8,12 +8,14 @@ import { namesOf, onMic, REACTIONS, type Live, type Result, type Snapshot, type 
 import { breakdown, DuelResult, Split, Versus } from './Duel';
 import { PodiumScene } from './PodiumScene';
 import { Confetti, CountUp, Mic, Queue, Ranking } from './shared';
+import { hasNews, Installing, UpdateCard, UpdateSettings, useUpdate, type Update } from './Updates';
 import { YouTubePlayer } from './YouTubePlayer';
 
 export function Tv() {
   const { state, send } = useParty(false);
   const [lit, setLit] = useState(false);
   const settings = useRef<HTMLDialogElement>(null);
+  const update = useUpdate();
 
   // No executável o som é liberado sozinho; no navegador, só depois de um clique.
   const inApp = typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron');
@@ -45,11 +47,13 @@ export function Tv() {
     );
   }
 
+  if (update?.status === 'installing') return <main className="tv"><Installing version={update.version} /></main>;
+
   const { stage } = state;
   const duel = ('entry' in stage && stage.entry.mode === 'duel') || (stage.phase === 'result' && stage.result.mode === 'duel');
   return (
     <main className={`tv ${stage.phase} ${duel ? 'duel' : ''}`}>
-      <Scene state={state} send={send} />
+      <Scene state={state} send={send} update={update} />
       <nav className="host" aria-label="Controles da TV">
         {stage.phase !== 'idle' && (
           <button onClick={() => send({ type: 'skip' })}>{stage.phase === 'podium' ? 'Voltar pra festa' : 'Pular'}</button>
@@ -58,7 +62,7 @@ export function Tv() {
         <button onClick={() => settings.current?.showModal()}>Configurar</button>
         {inApp && <button onClick={() => window.close()}>Sair</button>}
       </nav>
-      <Settings ref={settings} send={send} />
+      <Settings ref={settings} send={send} update={update} />
     </main>
   );
 }
@@ -66,7 +70,9 @@ export function Tv() {
 const toggleFullscreen = () =>
   void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
-function Scene({ state, send }: { state: Snapshot; send: Send }) {
+type SceneProps = { state: Snapshot; send: Send; update: Update | null };
+
+function Scene({ state, send, update }: SceneProps) {
   const { stage } = state;
   switch (stage.phase) {
     case 'singing':
@@ -82,7 +88,7 @@ function Scene({ state, send }: { state: Snapshot; send: Send }) {
     case 'calling':
       if (stage.entry.mode === 'duel') return <Versus key={`${stage.entry.id}-${stage.turn}`} stage={stage} send={send} />;
   }
-  return <Lobby state={state} send={send} />;
+  return <Lobby state={state} send={send} update={update} />;
 }
 
 function Join({ url }: { url: string | null }) {
@@ -93,8 +99,11 @@ function Join({ url }: { url: string | null }) {
   );
 }
 
-function Lobby({ state, send }: { state: Snapshot; send: Send }) {
+function Lobby({ state, send, update }: SceneProps) {
   const { stage, queue, ranking, url, players } = state;
+  // Quantas linhas cabem sem empurrar o rodapé para fora da tela.
+  const rows = hasNews(update) ? 4 : 5;
+  const next = Math.min(queue.length, rows - 3);
   return (
     <div className="lobby">
       <section className="marquee">
@@ -113,14 +122,17 @@ function Lobby({ state, send }: { state: Snapshot; send: Send }) {
         {url && <p className="hint">Não abriu? Desliga o Wi-Fi do celular e lê de novo.</p>}
       </section>
       <section className="board">
-        <h2>Ranking da noite</h2>
-        <Ranking rows={ranking} limit={queue.length ? 5 : 8} />
-        {queue.length > 0 && (
-          <>
-            <h2>Próximos</h2>
-            <Queue items={queue} host limit={4} onRemove={(id) => send({ type: 'remove', id })} />
-          </>
-        )}
+        <div className="lists">
+          <h2>Ranking da noite</h2>
+          <Ranking rows={ranking} limit={next ? rows - next : rows + 1} />
+          {queue.length > 0 && (
+            <>
+              <h2>Próximos</h2>
+              <Queue items={queue} host limit={next} onRemove={(id) => send({ type: 'remove', id })} />
+            </>
+          )}
+        </div>
+        <UpdateCard update={update} />
         <div className="crowd">
           <span>{players === 1 ? '1 pessoa na festa' : `${players} pessoas na festa`}</span>
           {ranking.length > 0 && <button onClick={() => send({ type: 'podium' })}>Encerrar a festa</button>}
@@ -288,7 +300,9 @@ function SoloResult({ result }: { result: Result }) {
   );
 }
 
-function Settings({ ref, send }: { ref: React.RefObject<HTMLDialogElement | null>; send: Send }) {
+type SettingsProps = { ref: React.RefObject<HTMLDialogElement | null>; send: Send; update: Update | null };
+
+function Settings({ ref, send, update }: SettingsProps) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState<'points' | 'all' | null>(null);
@@ -326,7 +340,7 @@ function Settings({ ref, send }: { ref: React.RefObject<HTMLDialogElement | null
       <div className="row between">
         {sure ? (
           <button className="danger" onClick={() => { void send({ type: 'reset', queue: sure === 'all' }); ref.current?.close(); }}>
-            {sure === 'all' ? 'Apagar ranking e fila mesmo' : 'Apagar todos os pontos mesmo'}
+            {sure === 'all' ? 'Apagar pessoas, pontos e fila mesmo' : 'Apagar todos os pontos mesmo'}
           </button>
         ) : (
           <>
@@ -336,7 +350,7 @@ function Settings({ ref, send }: { ref: React.RefObject<HTMLDialogElement | null
         )}
         <button className="plain" onClick={() => ref.current?.close()}>Fechar</button>
       </div>
-      <small>Versão {process.env.VERSAO}. As atualizações se instalam sozinhas quando o app fecha.</small>
+      <UpdateSettings update={update} />
     </dialog>
   );
 }

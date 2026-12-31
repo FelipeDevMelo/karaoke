@@ -1,16 +1,17 @@
-const { app, BrowserWindow, dialog, powerSaveBlocker, screen, session, utilityProcess } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, screen, session, utilityProcess } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { spawn } = require('node:child_process');
 const { createServer } = require('node:net');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 const { waitForLink } = require('./link.cjs');
+const { trackUpdates } = require('./updates.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const resource = (packed, dev) => (app.isPackaged ? path.join(process.resourcesPath, packed) : path.join(ROOT, dev));
 const exe = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
 
-let win, server, tunnel, base;
+let win, server, tunnel, base, updates;
 let quitting = false;
 
 const freePort = () =>
@@ -89,13 +90,14 @@ function startTunnel(port) {
   child.once('exit', retry);
 }
 
-/** Baixa a versão nova em segundo plano e instala só quando o app fecha: nada interrompe a festa. */
 function keepUpdated() {
   if (!app.isPackaged) return;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('error', (cause) => console.error('Atualização:', cause.message)); // sem internet, tenta na próxima
-  autoUpdater.checkForUpdates().catch(() => {});
+  updates = trackUpdates(autoUpdater, {
+    updated: process.argv.includes('--updated'), // o instalador reabre o app com este argumento
+    notify: (state) => !win.isDestroyed() && win.webContents.send('updates', state),
+  });
 }
+ipcMain.handle('updates', (_event, order) => updates?.(order));
 
 function openWindow() {
   // Com a TV em modo estendido, abre direto nela; espelhada, é a única tela.
@@ -107,7 +109,11 @@ function openWindow() {
     backgroundColor: '#1f35c7',
     title: 'Karaokê',
     autoHideMenuBar: true,
-    webPreferences: { autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      autoplayPolicy: 'no-user-gesture-required',
+      backgroundThrottling: false,
+    },
   });
   win.removeMenu();
   win.webContents.on('before-input-event', (event, input) => {
@@ -125,7 +131,8 @@ function openWindow() {
     const choice = dialog.showMessageBoxSync(win, {
       type: 'question',
       message: 'Fechar o karaokê?',
-      detail: 'Os celulares saem da festa. A fila e o ranking ficam salvos.',
+      detail: `Os celulares saem da festa. A fila e o ranking ficam salvos.${
+        updates?.().status === 'ready' ? '\n\nA versão nova será instalada ao fechar. Espera 1 minuto pra abrir de novo.' : ''}`,
       buttons: ['Continuar a festa', 'Fechar'],
       defaultId: 0,
       cancelId: 0,
@@ -158,9 +165,8 @@ if (!app.requestSingleInstanceLock()) {
       powerSaveBlocker.start('prevent-display-sleep');
       const port = await startServer();
       await openWindow();
-      if (process.env.KARAOKE_SEM_TUNEL) return; // nos testes, nada fica exposto na internet
-      startTunnel(port);
       keepUpdated();
+      if (!process.env.KARAOKE_SEM_TUNEL) startTunnel(port); // nos testes, nada fica exposto na internet
     } catch (cause) {
       fail(String(cause?.message ?? cause));
     }
