@@ -87,6 +87,7 @@ label { font-weight: 600; }
 .lead { font-size: 1.45em; max-width: 34em; }
 .marquee .plain { font-size: .75em; }
 .entry { flex: 1; min-height: 0; display: flex; align-items: end; }
+.hint { font-size: 1.1em; }
 .qr { height: min(100%, 21em); width: auto; aspect-ratio: 1; border-radius: .8em; background: #fff; }
 .qr.wait { display: grid; place-content: center; text-align: center; padding: 1.5em; color: var(--ink); }
 .marquee .mic { position: absolute; right: 2em; bottom: -9em; height: 34em; transform: rotate(14deg); }

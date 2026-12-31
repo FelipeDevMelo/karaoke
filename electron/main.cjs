@@ -3,6 +3,7 @@ const { spawn } = require('node:child_process');
 const { createServer } = require('node:net');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
+const { waitForLink } = require('./link.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const resource = (packed, dev) => (app.isPackaged ? path.join(process.resourcesPath, packed) : path.join(ROOT, dev));
@@ -59,6 +60,7 @@ function startTunnel(port) {
   const config = path.join(app.getPath('userData'), 'tunnel.yml');
   writeFileSync(config, '');
   let url = null, tail = '';
+  let over = false, checking = false;
   const child = spawn(
     resource(exe, `build/${exe}`),
     ['tunnel', '--config', config, '--no-autoupdate', '--url', `http://127.0.0.1:${port}`],
@@ -68,14 +70,14 @@ function startTunnel(port) {
   const read = (chunk) => {
     tail = (tail + chunk).slice(-4000);
     url ??= tail.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0] ?? null;
-    if (url && tail.includes('Registered tunnel connection')) {
-      tail = '';
-      void publish(url);
+    if (!checking && url && tail.includes('Registered tunnel connection')) {
+      checking = true;
+      const cancelled = () => over || quitting;
+      void waitForLink(url, { cancelled }).then(() => !cancelled() && publish(url));
     }
   };
   child.stdout.on('data', read);
   child.stderr.on('data', read);
-  let over = false;
   const retry = () => {
     if (over || quitting) return;
     over = true;

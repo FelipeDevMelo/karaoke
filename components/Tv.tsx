@@ -79,7 +79,7 @@ function Join({ url }: { url: string | null }) {
   return url ? (
     <QRCodeSVG className="qr" value={url} size={512} marginSize={2} title="QR Code para entrar na festa" />
   ) : (
-    <div className="qr wait" role="status">Criando o link da festa. Precisa de internet.</div>
+    <div className="qr wait" role="status">Criando o link da festa. Leva até 1 minuto e precisa de internet.</div>
   );
 }
 
@@ -100,6 +100,7 @@ function Lobby({ state, send }: { state: Snapshot; send: Send }) {
           <Join url={url} />
           <Mic className="mic" />
         </div>
+        {url && <p className="hint">Não abriu? Desliga o Wi-Fi do celular e lê de novo.</p>}
       </section>
       <section className="board">
         <h2>Ranking da noite</h2>
