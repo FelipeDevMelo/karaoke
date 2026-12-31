@@ -1,0 +1,24 @@
+const ID = /^[\w-]{11}$/;
+
+/** Aceita watch, youtu.be, shorts, embed e live. */
+export function parseVideoId(input: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(input.trim()) ? input.trim() : `https://${input.trim()}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  const path = url.pathname.split('/').filter(Boolean);
+  let id: string | null | undefined;
+  if (host === 'youtu.be') id = path[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    id = path[0] === 'watch' ? url.searchParams.get('v')
+      : ['shorts', 'embed', 'live'].includes(path[0] ?? '') ? path[1] : null;
+  }
+  return id && ID.test(id) ? id : null;
+}
+
+export type VideoResult = { videoId: string; title: string; channel: string; thumb: string };
+
+export const thumbUrl = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
