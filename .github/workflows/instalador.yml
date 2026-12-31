@@ -43,5 +43,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Karaoke-Instalador
-          path: dist/Karaoke-Instalador.exe
+          path: |
+            dist/Karaoke-Instalador.exe
+            dist/Karaoke-Instalador.exe.blockmap
+            dist/latest.yml
           if-no-files-found: error
+
+  # Versão nova no package.json vira release, e os apps instalados se atualizam a partir dela.
+  publicar:
+    needs: windows
+    if: github.ref_name == 'main' || github.ref_name == 'claude/happy-cerf-nabya3'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Karaoke-Instalador
+      - run: |
+          tag="v$(sed -n 's/^version: //p' latest.yml)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag já foi publicada."
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Karaokê $tag" \
+              --notes "Baixe o Karaoke-Instalador.exe. Quem já tem o app recebe a atualização sozinho." \
+              Karaoke-Instalador.exe Karaoke-Instalador.exe.blockmap latest.yml
+          fi

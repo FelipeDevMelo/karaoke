@@ -16,6 +16,8 @@ O PC e os celulares precisam de internet. Não precisam estar na mesma rede.
 
 F11 alterna a tela cheia. *Sair* fecha o app; a fila e o ranking ficam salvos. O QR Code muda a cada vez que o app abre.
 
+O app se atualiza sozinho: baixa a versão nova enquanto está aberto e instala ao fechar.
+
 ## Regras
 
 | | |
@@ -46,3 +48,5 @@ npm test
 npm run app        # abre no Electron, com túnel (Windows e Linux)
 npm run exe        # gera dist/Karaoke-Instalador.exe
 ```
+
+Para lançar uma versão, suba o `version` do `package.json`: o GitHub Actions testa no Windows e publica a release.

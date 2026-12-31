@@ -262,6 +262,7 @@ function Settings({ ref, send }: { ref: React.RefObject<HTMLDialogElement | null
         )}
         <button className="plain" onClick={() => ref.current?.close()}>Fechar</button>
       </div>
+      <small>Versão {process.env.VERSAO}. As atualizações se instalam sozinhas quando o app fecha.</small>
     </dialog>
   );
 }

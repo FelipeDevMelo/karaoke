@@ -1,4 +1,5 @@
 const { app, BrowserWindow, dialog, powerSaveBlocker, screen, session, utilityProcess } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const { spawn } = require('node:child_process');
 const { createServer } = require('node:net');
 const { mkdirSync, writeFileSync } = require('node:fs');
@@ -88,6 +89,14 @@ function startTunnel(port) {
   child.once('exit', retry);
 }
 
+/** Baixa a versão nova em segundo plano e instala só quando o app fecha: nada interrompe a festa. */
+function keepUpdated() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('error', (cause) => console.error('Atualização:', cause.message)); // sem internet, tenta na próxima
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
 function openWindow() {
   // Com a TV em modo estendido, abre direto nela; espelhada, é a única tela.
   const primary = screen.getPrimaryDisplay();
@@ -149,7 +158,9 @@ if (!app.requestSingleInstanceLock()) {
       powerSaveBlocker.start('prevent-display-sleep');
       const port = await startServer();
       await openWindow();
-      if (!process.env.KARAOKE_SEM_TUNEL) startTunnel(port); // nos testes, nada fica exposto na internet
+      if (process.env.KARAOKE_SEM_TUNEL) return; // nos testes, nada fica exposto na internet
+      startTunnel(port);
+      keepUpdated();
     } catch (cause) {
       fail(String(cause?.message ?? cause));
     }

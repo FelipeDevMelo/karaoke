@@ -1,6 +1,6 @@
 {
   "name": "karaoke",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
@@ -78,6 +78,14 @@
       "createDesktopShortcut": "always",
       "shortcutName": "Karaokê",
       "artifactName": "Karaoke-Instalador.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "FelipeDevMelo",
+      "repo": "karaoke"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
