@@ -44,7 +44,7 @@ jobs:
           npm version 99.0.0 --no-git-tag-version
           # O app reaberto pelo instalador não herda KARAOKE_SEM_TUNEL: sem o cloudflared, nada vai para a internet.
           Copy-Item "$env:SystemRoot/System32/whoami.exe" build/cloudflared.exe -Force
-          npx electron-builder --win --x64 --publish never -c.directories.output=dist-99
+          npx electron-builder --win --x64 --publish never '-c.directories.output=dist-99'
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $app = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Karaoke.exe | Select-Object -First 1
           node scripts/update-smoke.mjs $app.FullName dist-99 99.0.0
