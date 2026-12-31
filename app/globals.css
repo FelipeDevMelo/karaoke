@@ -109,9 +109,12 @@ label { font-weight: 600; }
 .singing-view .now strong { font: 400 2.2em/1.1 var(--display); }
 .singing-view .now small { font-size: 1.1em; }
 .singing-view .qr { height: 6.5em; border-radius: .4em; }
-.meter { width: 16em; height: 1.4em; border-radius: .7em; background: var(--deep); overflow: hidden; }
-.meter i { display: block; height: 100%; background: var(--red); transform-origin: left; transition: transform .35s linear; }
-.live { font-size: 4em; color: var(--yellow); width: 1.9em; text-align: right; }
+.gauge { display: grid; justify-items: center; align-content: end; gap: .3em; }
+.gauge small { font-size: 1em; font-weight: 600; }
+.meter { display: flex; align-items: end; gap: .3em; height: 3.4em; }
+.meter i { width: .55em; border-radius: .2em; background: var(--deep); transition: background .15s linear; }
+.meter .on { background: var(--red); }
+.live { font-size: 4em; line-height: .85; color: var(--yellow); min-width: 1.7em; text-align: center; }
 /* Durante o vídeo os controles só aparecem ao mexer o mouse na barra. */
 .tv.singing .host { top: auto; bottom: 7.6em; opacity: 0; background: var(--blue); border-radius: .6em; }
 .tv.singing:has(footer:hover) .host, .tv.singing .host:hover, .tv.singing .host:focus-within { opacity: 1; }

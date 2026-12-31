@@ -133,6 +133,8 @@ function Calling({ stage, send }: { stage: Extract<Stage, { phase: 'calling' }>;
   );
 }
 
+const BARS = 9;
+
 function Singing({ state, stage, send }: { state: Snapshot; stage: Extract<Stage, { phase: 'singing' }>; send: Send }) {
   const { entry, listening } = stage;
   const [live, setLive] = useState<{ score: number | null; level: number }>({ score: null, level: 0 });
@@ -165,8 +167,18 @@ function Singing({ state, stage, send }: { state: Snapshot; stage: Extract<Stage
         </div>
         {listening ? (
           <>
-            <div className="meter" aria-hidden="true"><i style={{ transform: `scaleX(${live.level})` }} /></div>
-            <b className="live">{live.score ?? 0}</b>
+            <div className="gauge" aria-hidden="true">
+              <div className="meter">
+                {Array.from({ length: BARS }, (_, i) => (
+                  <i key={i} className={live.level > i / BARS ? 'on' : ''} style={{ height: `${30 + (70 * i) / (BARS - 1)}%` }} />
+                ))}
+              </div>
+              <small>Voz</small>
+            </div>
+            <div className="gauge">
+              <b className="live">{live.score ?? 0}</b>
+              <small>Nota</small>
+            </div>
           </>
         ) : (
           <small className="crowd-only">Celular sem escutar: a nota é só da galera</small>
