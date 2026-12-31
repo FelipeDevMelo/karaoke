@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectPitch, hzToMidi } from '@/lib/pitch';
 import { createGate, createScorer } from '@/lib/score';
+import { DT, perform, SINGERS } from './singers';
 import { parseVideoId } from '@/lib/youtube';
 
 const RATE = 48000;
@@ -34,10 +35,21 @@ describe('createScorer', () => {
     expect(run((i) => 60 + (Math.floor(i / 10) % 5))).toBeGreaterThan(90);
     expect(run((i) => 60 + ((i * 7.37) % 11))).toBeLessThan(55);
   });
-  it('dá nota parcial a quem canta pouco', () => {
-    const little = run((i) => (i % 100 < 15 ? 60 : null));
-    expect(little).toBeGreaterThan(30);
-    expect(little).toBeLessThan(50);
+  it.each([
+    ['canta muito bem', 90, 100],
+    ['canta bem, música fora de 440 Hz', 90, 100],
+    ['amigo na festa', 65, 85],
+    ['desafinado', 45, 65],
+    ['só fala ou grita', 20, 45],
+    ['canta só um pedaço', 15, 65],
+    ['calado', 0, 0],
+  ])('%s fica entre %d e %d', (name, min, max) => {
+    for (const seed of [1, 7, 42, 99, 1234]) {
+      const scorer = createScorer();
+      for (const midi of perform(SINGERS[name]!, 200, 20, seed)) scorer.add(DT, midi);
+      expect(scorer.value()).toBeGreaterThanOrEqual(min);
+      expect(scorer.value()).toBeLessThanOrEqual(max);
+    }
   });
 });
 

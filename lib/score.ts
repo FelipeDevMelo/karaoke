@@ -1,29 +1,44 @@
-const EXPECTED_VOICED = 0.35; // fração típica de uma música com voz
+const FULL_PRESENCE = 0.22; // cantar esta fração da música já vale presença total
+const FULL_TUNING = 0.6; // concentração em torno das notas (0 = altura ao acaso, 1 = perfeita)
+const FULL_STEADINESS = 0.7;
+const MAX_INTRO_SECONDS = 45;
 const MIN_VOICED_SECONDS = 3;
 
 /**
  * O YouTube não informa a melodia, então não existe "nota certa" para comparar.
- * Estima por três sinais da voz: quanto cantou, afinação nos semitons e sustentação.
+ * Estima por três sinais da voz: quanto cantou, afinação nos semitons e firmeza.
+ * As réguas acima são o que uma boa voz alcança na prática; ninguém crava 100% em nenhuma.
  */
 export function createScorer() {
-  let elapsed = 0, voiced = 0, deviation = 0, steady = 0;
+  let intro = 0, elapsed = 0, voiced = 0, steady = 0;
+  let x = 0, y = 0; // soma vetorial da posição de cada nota dentro do semitom
   let last: number | null = null;
   return {
     add(dt: number, midi: number | null) {
+      // Introdução instrumental não conta contra ninguém.
+      if (midi === null && voiced === 0 && intro < MAX_INTRO_SECONDS) {
+        intro += dt;
+        return;
+      }
       elapsed += dt;
       if (midi !== null) {
         voiced += dt;
-        deviation += Math.abs(midi - Math.round(midi)) * dt;
-        if (last !== null && Math.abs(midi - last) < 0.5) steady += dt;
+        if (last !== null && Math.abs(midi - last) < 0.5) {
+          steady += dt;
+          // Só notas sustentadas medem afinação: a passagem de uma nota a outra não é desafino.
+          // O círculo aceita música gravada um pouco acima ou abaixo do padrão de 440 Hz.
+          x += Math.cos(2 * Math.PI * midi) * dt;
+          y += Math.sin(2 * Math.PI * midi) * dt;
+        }
       }
       last = midi;
     },
     value() {
       if (voiced < MIN_VOICED_SECONDS) return 0;
-      const presence = Math.min(1, voiced / elapsed / EXPECTED_VOICED);
-      // Desvio médio de 0,25 semitom é puro acaso; 0,10 já é bem afinado.
-      const tuning = Math.min(1, Math.max(0, (0.25 - deviation / voiced) / 0.15));
-      return Math.round(100 * presence * (0.4 + 0.3 * tuning + 0.3 * (steady / voiced)));
+      const presence = Math.min(1, voiced / elapsed / FULL_PRESENCE);
+      const tuning = steady ? Math.min(1, Math.hypot(x, y) / steady / FULL_TUNING) : 0;
+      const steadiness = Math.min(1, steady / voiced / FULL_STEADINESS);
+      return Math.round(100 * presence * (0.25 + 0.4 * tuning + 0.35 * steadiness));
     },
   };
 }
