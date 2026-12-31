@@ -63,7 +63,8 @@ label { font-weight: 600; }
 .ranking li, .queue li { display: flex; align-items: center; gap: .8em; padding: .5em 0; border-bottom: 2px solid rgb(255 255 255 / .16); }
 .who { flex: 1; display: grid; text-align: left; }
 .who strong, .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.place { font-size: 1.3em; width: 1.7em; }
+.place { flex: none; font-size: 1.3em; width: 1.7em; text-align: center; }
+.medal { height: 2.2em; font-family: var(--display); }
 .points { font-size: 1.8em; color: var(--yellow); }
 [aria-current] .who strong { color: var(--yellow); }
 

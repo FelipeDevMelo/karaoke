@@ -19,13 +19,32 @@ export function Mic({ className }: { className?: string }) {
   );
 }
 
+const MEDALS = [
+  { name: 'ouro', face: '#ffd21f', rim: '#d99a00' },
+  { name: 'prata', face: '#e8ecf4', rim: '#9aa5ba' },
+  { name: 'bronze', face: '#e8935a', rim: '#a8592a' },
+];
+
+function Medal({ place }: { place: number }) {
+  const { name, face, rim } = MEDALS[place - 1]!;
+  return (
+    <svg className="place medal" viewBox="0 0 40 52" role="img" aria-label={`${place}º lugar, medalha de ${name}`}>
+      <path d="M6 0h12l8 22H14z" fill="#ff4b3e" />
+      <path d="M34 0H22l-8 22h12z" fill="#fff" />
+      <circle cx="20" cy="34" r="18" fill={rim} />
+      <circle cx="20" cy="34" r="14" fill={face} />
+      <text x="20" y="41.5" textAnchor="middle" fontSize="21" fill="#14123a">{place}</text>
+    </svg>
+  );
+}
+
 export function Ranking({ rows, meId, limit = 8 }: { rows: RankingRow[]; meId?: string; limit?: number }) {
   if (!rows.length) return <p className="empty">Ninguém cantou ainda. A primeira nota já sai em primeiro lugar!</p>;
   return (
     <ol className="ranking">
       {rows.slice(0, limit).map((row, i) => (
         <li key={row.playerId} aria-current={row.playerId === meId || undefined}>
-          <b className="place">{i + 1}º</b>
+          {i < MEDALS.length ? <Medal place={i + 1} /> : <b className="place">{i + 1}º</b>}
           <span className="who">
             <strong>{row.name}</strong>
             <small>{row.title}</small>
