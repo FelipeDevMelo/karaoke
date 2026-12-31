@@ -1,0 +1,77 @@
+'use client';
+import { useEffect, useState } from 'react';
+import type { QueueItem, RankingRow } from '@/lib/types';
+
+export function Mic({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 200 420" aria-hidden="true">
+      <path d="M66 168h68l-14 226a20 20 0 0 1-40 0z" fill="#14123a" />
+      <path d="M104 168h30l-14 226a20 20 0 0 1-20 20z" fill="#2a2766" />
+      <rect x="92" y="218" width="16" height="42" rx="8" fill="#ffd21f" />
+      <rect x="52" y="138" width="96" height="38" rx="8" fill="#14123a" />
+      <circle cx="100" cy="78" r="74" fill="#ff4b3e" />
+      <path d="M100 4a74 74 0 0 1 0 148c30-18 44-44 44-74S130 22 100 4z" fill="#d9342b" />
+      <g fill="none" stroke="#14123a" strokeWidth="5" opacity=".55">
+        <path d="M28 60h144M28 96h144M72 10v136M128 10v136M100 4v148" />
+      </g>
+      <rect x="22" y="70" width="156" height="17" rx="6" fill="#fff" />
+    </svg>
+  );
+}
+
+export function Ranking({ rows, meId, limit = 8 }: { rows: RankingRow[]; meId?: string; limit?: number }) {
+  if (!rows.length) return <p className="empty">Ninguém cantou ainda. A primeira nota já sai em primeiro lugar!</p>;
+  return (
+    <ol className="ranking">
+      {rows.slice(0, limit).map((row, i) => (
+        <li key={row.playerId} aria-current={row.playerId === meId || undefined}>
+          <b className="place">{i + 1}º</b>
+          <span className="who">
+            <strong>{row.name}</strong>
+            <small>{row.title}</small>
+          </span>
+          <b className="points">{row.score}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+type QueueProps = { items: QueueItem[]; meId?: string; host?: boolean; limit?: number; onRemove(id: string): void };
+
+export function Queue({ items, meId, host, limit = 50, onRemove }: QueueProps) {
+  return (
+    <ol className="queue">
+      {items.slice(0, limit).map((item) => (
+        <li key={item.id} aria-current={item.playerId === meId || undefined}>
+          <span className="who">
+            <strong>{item.name}</strong>
+            <small>{item.title}</small>
+          </span>
+          {(host || item.playerId === meId) && (
+            <button className="plain" onClick={() => onRemove(item.id)} aria-label={`Tirar ${item.title} da fila`}>
+              Tirar
+            </button>
+          )}
+        </li>
+      ))}
+      {items.length > limit && <li className="more">e mais {items.length - limit}</li>}
+    </ol>
+  );
+}
+
+/** Conta de 0 até a nota. */
+export function CountUp({ to }: { to: number }) {
+  const [value, setValue] = useState(0);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setValue(to);
+    const start = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const p = Math.min(1, (now - start) / 1100);
+      setValue(Math.round(to * (1 - (1 - p) ** 3)));
+      if (p < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [to]);
+  return <span aria-label={String(to)}>{value}</span>;
+}

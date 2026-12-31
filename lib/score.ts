@@ -1,59 +1,22 @@
-import type { Line, ScoreMode, Syllable } from './types';
-
-export interface Scorer {
-  mode: ScoreMode;
-  /** Registra `dt` segundos de canto no instante `t`. Devolve se acertou, ou null fora de nota. */
-  add(t: number, dt: number, midi: number | null): boolean | null;
-  value(): number;
-}
-
-/** Leva a voz para a oitava mais próxima da nota: cantar uma oitava abaixo também vale. */
-export const foldToOctave = (midi: number, target: number) =>
-  midi - 12 * Math.round((midi - target) / 12);
-
-const TOLERANCE = 1; // semitons
-const FULL_MARKS_AT = 0.85; // fração acertada que já rende 100 (consoantes e respiração não têm altura)
-
-export function createMelodyScorer(lines: Line[]): Scorer {
-  const notes: Syllable[] = lines.flatMap((l) => l.syllables).filter((s) => s.midi !== undefined);
-  const total = notes.reduce((sum, n) => sum + (n.end - n.start), 0);
-  let hit = 0;
-  return {
-    mode: 'melody',
-    add(t, dt, midi) {
-      const note = notes.find((n) => t >= n.start && t < n.end);
-      if (!note) return null;
-      const ok = midi !== null && Math.abs(foldToOctave(midi, note.midi!) - note.midi!) <= TOLERANCE;
-      if (ok) hit += dt;
-      return ok;
-    },
-    value: () => (total ? Math.round(100 * Math.min(1, hit / total / FULL_MARKS_AT)) : 0),
-  };
-}
-
 const EXPECTED_VOICED = 0.35; // fração típica de uma música com voz
 const MIN_VOICED_SECONDS = 3;
 
 /**
- * Sem melodia de referência (YouTube, LRC) não dá para saber a nota certa.
+ * O YouTube não informa a melodia, então não existe "nota certa" para comparar.
  * Estima por três sinais da voz: quanto cantou, afinação nos semitons e sustentação.
  */
-export function createPartyScorer(): Scorer {
+export function createScorer() {
   let elapsed = 0, voiced = 0, deviation = 0, steady = 0;
   let last: number | null = null;
   return {
-    mode: 'party',
-    add(_t, dt, midi) {
+    add(dt: number, midi: number | null) {
       elapsed += dt;
-      if (midi === null) {
-        last = null;
-        return null;
+      if (midi !== null) {
+        voiced += dt;
+        deviation += Math.abs(midi - Math.round(midi)) * dt;
+        if (last !== null && Math.abs(midi - last) < 0.5) steady += dt;
       }
-      voiced += dt;
-      deviation += Math.abs(midi - Math.round(midi)) * dt;
-      if (last !== null && Math.abs(midi - last) < 0.5) steady += dt;
       last = midi;
-      return null;
     },
     value() {
       if (voiced < MIN_VOICED_SECONDS) return 0;
@@ -65,11 +28,33 @@ export function createPartyScorer(): Scorer {
   };
 }
 
-export function verdict(score: number): string {
+/**
+ * Separa a voz (perto do celular) da música que vaza da caixa de som.
+ * O trecho mais baixo dos últimos segundos é o vazamento; a voz precisa passar bem dele.
+ */
+export function createGate(seconds = 20, ratio = 1.8, minimum = 0.012) {
+  const slots: number[] = []; // menor nível de cada décimo de segundo
+  let slot = Infinity, filled = 0;
+  return (dt: number, level: number): boolean => {
+    slot = Math.min(slot, level);
+    filled += dt;
+    if (filled >= 0.1) {
+      slots.push(slot);
+      if (slots.length > seconds * 10) slots.shift();
+      slot = Infinity;
+      filled = 0;
+    }
+    const floor = slots.length < 10 ? 0 : [...slots].sort((a, b) => a - b)[Math.floor(slots.length * 0.2)]!;
+    return level >= Math.max(minimum, floor * ratio);
+  };
+}
+
+export function verdict(score: number | null): string {
+  if (score === null) return 'Ninguém votou e o app não ouviu. Vai de novo!';
   if (score >= 95) return 'Pode gravar o disco!';
-  if (score >= 80) return 'A plateia pediu bis!';
-  if (score >= 60) return 'Mandou bem!';
-  if (score >= 35) return 'Valeu pela coragem!';
-  if (score > 0) return 'O importante é a emoção.';
-  return 'Cadê a voz? Chega mais perto do microfone.';
+  if (score >= 80) return 'O boteco pediu bis!';
+  if (score >= 60) return 'Mandou bem demais!';
+  if (score >= 40) return 'Valeu pela coragem!';
+  if (score >= 20) return 'O importante é a emoção.';
+  return 'O garçom pediu pra parar.';
 }

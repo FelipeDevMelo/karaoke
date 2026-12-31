@@ -1,52 +1,53 @@
-export type Syllable = {
-  text: string;
-  start: number; // segundos
-  end: number;
-  midi?: number; // presente só quando a música traz a melodia
-};
+export type Song = { videoId: string; title: string };
 
-export type Line = { start: number; end: number; syllables: Syllable[] };
+export type QueueItem = Song & { id: string; playerId: string; name: string };
 
-export type Chord = { start: number; end: number; notes: number[] };
-
-export type Source =
-  | { kind: 'synth'; chords: Chord[]; duration: number }
-  | { kind: 'youtube'; videoId: string }
-  | { kind: 'audio'; file: Blob }
-  | { kind: 'video'; file: Blob };
-
-export type Song = {
+export type Performance = {
   id: string;
-  code: number;
+  playerId: string;
+  name: string;
   title: string;
-  artist: string;
-  source: Source;
-  lines: Line[];
-  builtin?: boolean;
+  app: number | null; // null = cantou sem o celular escutando
+  crowd: number | null; // null = ninguém votou
+  score: number | null;
+  votes: number;
 };
 
-export type NewSong = Omit<Song, 'id' | 'code'>;
+export type Stage =
+  | { phase: 'idle' }
+  | { phase: 'calling'; entry: QueueItem; remainingMs: number }
+  | { phase: 'singing'; entry: QueueItem; listening: boolean; playing: boolean }
+  | { phase: 'voting'; entry: QueueItem; remainingMs: number; votes: number; voters: number }
+  | { phase: 'result'; performance: Performance }
+  | { phase: 'notice'; text: string };
 
-export type QueueEntry = { id: string; songId: string; singer: string };
+export type RankingRow = { playerId: string; name: string; title: string; score: number };
 
-/** melody = comparado nota a nota; party = estimado só pela voz. */
-export type ScoreMode = 'melody' | 'party';
-
-export type RankingEntry = {
-  singer: string;
-  title: string;
-  score: number;
-  mode: ScoreMode;
-  at: number;
+export type Snapshot = {
+  v: number;
+  url: string | null;
+  on: boolean;
+  me: { id: string; name: string; vote: number | null } | null;
+  players: number;
+  stage: Stage;
+  queue: QueueItem[];
+  ranking: RankingRow[];
 };
 
-export type Settings = {
-  deviceId: string;
-  echoCancellation: boolean;
-  monitor: boolean;
-  monitorVolume: number;
-  latencyMs: number;
-};
-
-export const hasMelody = (song: Song) =>
-  song.lines.some((l) => l.syllables.some((s) => s.midi !== undefined));
+export type Action =
+  | { type: 'join'; name: string }
+  | ({ type: 'add' } & Song)
+  | { type: 'remove'; id: string }
+  | { type: 'ready'; id: string; listening: boolean }
+  | { type: 'live'; id: string; score: number; level: number }
+  | { type: 'pass'; id: string }
+  | { type: 'finish'; id: string }
+  | { type: 'vote'; id: string; value: number }
+  // Só a TV:
+  | { type: 'on' }
+  | { type: 'playing'; id: string }
+  | { type: 'ended'; id: string }
+  | { type: 'broken'; id: string }
+  | { type: 'skip' }
+  | { type: 'reset' }
+  | { type: 'url'; url: string | null };

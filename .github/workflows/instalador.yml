@@ -1,0 +1,30 @@
+name: Instalador
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run exe
+      - name: Abrir o app empacotado
+        run: node scripts/smoke.mjs dist/win-unpacked/Karaoke.exe
+        env:
+          KARAOKE_SEM_TUNEL: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Karaoke-Instalador
+          path: dist/Karaoke-Instalador.exe
+          if-no-files-found: error
