@@ -421,3 +421,18 @@ it('wait acorda na mudança', async () => {
   await vi.advanceTimersByTimeAsync(0);
   expect(woke).toHaveBeenCalled();
 });
+
+it('ao reabrir o app, quem não voltou some da festa e quem voltou retoma os pontos na hora', () => {
+  let saved: ConstructorParameters<typeof Party>[0];
+  const before = new Party(undefined, (data) => (saved = structuredClone(data)));
+  const token = before.act({ type: 'join', name: 'Felipe' }, null, false).token!;
+  const { id } = before.snapshot(token).me!;
+
+  const after = new Party(saved);
+  expect(after.snapshot(null)).toMatchObject({ players: 0, people: [] });
+  after.act({ type: 'join', name: 'Luiz' }, null, false);
+  expect(after.snapshot(null).people.map((p) => p.name)).toEqual(['Luiz']);
+  // Segundos depois de atualizar, o mesmo nome não pode ser recusado como repetido.
+  const back = after.act({ type: 'join', name: 'Felipe' }, null, false).token!;
+  expect(after.snapshot(back).me!.id).toBe(id);
+});

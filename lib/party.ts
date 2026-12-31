@@ -85,7 +85,8 @@ export class Party {
 
   constructor(saved?: Saved, private save: (data: Saved) => void = () => {}) {
     if (!saved) return;
-    this.players = new Map(saved.players);
+    // Ao reabrir, o link muda e ninguém está conectado: cada um só volta a contar quando entra de novo.
+    this.players = new Map(saved.players.map(([token, player]) => [token, { ...player, seen: 0 }]));
     this.queue = saved.queue.map(upgrade);
     this.invites = saved.invites ?? [];
     this.performances = saved.performances.map(upgrade);

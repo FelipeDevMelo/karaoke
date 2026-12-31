@@ -77,7 +77,8 @@ async function update() {
     for (const port of new Set(ports)) {
       if (Number(port) === releases.address().port) continue;
       const found = await fetch(`http://127.0.0.1:${port}/api/state`, { headers: { 'x-token': token }, signal: AbortSignal.timeout(2000) })
-        .then((r) => r.json(), () => null);
+        .then((r) => r.json())
+        .catch(() => null); // outro programa do PC pode responder qualquer coisa
       if (found?.on && found.me?.name === 'Teste') return found;
     }
   });
