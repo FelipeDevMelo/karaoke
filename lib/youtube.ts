@@ -21,4 +21,19 @@ export function parseVideoId(input: string): string | null {
 
 export type VideoResult = { videoId: string; title: string; channel: string; thumb: string };
 
+const KARAOKE = /karaok|v[ií]deok|instrumental|playback|sem voz|backing track/i;
+const WITH_VOICE = /lyric|letra|legendad|tradu[cç]|official|oficial|clipe|ao vivo|\blive\b|cover|[aá]udio/i;
+
+/** Pelo título dá para saber se o cantor original canta junto, o que atrapalha a nota. */
+export function kindOf({ title, channel }: { title: string; channel: string }): 'karaoke' | 'voice' | 'unknown' {
+  if (KARAOKE.test(title)) return 'karaoke';
+  if (WITH_VOICE.test(title)) return 'voice';
+  return KARAOKE.test(channel) ? 'karaoke' : 'unknown';
+}
+
+const ORDER = { karaoke: 0, unknown: 1, voice: 2 };
+
+/** Karaokê primeiro; dentro de cada grupo, mantém a relevância do YouTube. */
+export const karaokeFirst = (list: VideoResult[]) => [...list].sort((a, b) => ORDER[kindOf(a)] - ORDER[kindOf(b)]);
+
 export const thumbUrl = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;

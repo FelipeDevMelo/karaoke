@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { detectPitch, hzToMidi } from '@/lib/pitch';
 import { createGate, createScorer } from '@/lib/score';
 import { DT, perform, SINGERS } from './singers';
-import { parseVideoId } from '@/lib/youtube';
+import { karaokeFirst, kindOf, parseVideoId } from '@/lib/youtube';
 
 const RATE = 48000;
 /** Som com harmônicos, mais parecido com voz do que um seno puro. */
@@ -77,4 +77,15 @@ it('reconhece links do YouTube', () => {
   for (const text of ['evidências', 'https://vimeo.com/abcdefghijk', 'https://youtube.com/@canal']) {
     expect(parseVideoId(text)).toBeNull();
   }
+});
+
+it('separa karaokê de vídeo com a voz do cantor', () => {
+  const v = (title: string, channel = 'Canal') => ({ videoId: 'a', title, channel, thumb: '' });
+  expect(kindOf(v('Evidências (Karaokê com letra)'))).toBe('karaoke');
+  expect(kindOf(v('Espresso (Karaoke Version)'))).toBe('karaoke');
+  expect(kindOf(v('Sabrina Carpenter - Espresso (Lyrics)', 'Sing Karaoke'))).toBe('voice');
+  expect(kindOf(v('Garçom - Reginaldo Rossi (Ao Vivo)'))).toBe('voice');
+  expect(kindOf(v('Garçom', 'Mundo Karaokê'))).toBe('karaoke');
+  expect(kindOf(v('Garçom'))).toBe('unknown');
+  expect(karaokeFirst([v('A Lyrics'), v('B'), v('C karaoke'), v('D karaokê')]).map((x) => x.title[0])).toEqual(['C', 'D', 'B', 'A']);
 });

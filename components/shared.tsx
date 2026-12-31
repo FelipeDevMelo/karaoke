@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import type { QueueItem, RankingRow } from '@/lib/types';
+import { namesOf, type Mode, type QueueItem, type RankingRow } from '@/lib/types';
 
 export function Mic({ className }: { className?: string }) {
   return (
@@ -25,7 +25,7 @@ const MEDALS = [
   { name: 'bronze', face: '#e8935a', rim: '#a8592a' },
 ];
 
-function Medal({ place }: { place: number }) {
+export function Medal({ place }: { place: number }) {
   const { name, face, rim } = MEDALS[place - 1]!;
   return (
     <svg className="place medal" viewBox="0 0 40 52" role="img" aria-label={`${place}º lugar, medalha de ${name}`}>
@@ -47,7 +47,7 @@ export function Ranking({ rows, meId, limit = 8 }: { rows: RankingRow[]; meId?: 
           {i < MEDALS.length ? <Medal place={i + 1} /> : <b className="place">{i + 1}º</b>}
           <span className="who">
             <strong>{row.name}</strong>
-            <small>{row.title}</small>
+            <small>{row.partner ? `Com ${row.partner}: ${row.title}` : row.title}</small>
           </span>
           <b className="points">{row.score}</b>
         </li>
@@ -56,18 +56,21 @@ export function Ranking({ rows, meId, limit = 8 }: { rows: RankingRow[]; meId?: 
   );
 }
 
+const MODE_LABEL: Record<Mode, string> = { solo: '', duel: 'Duelo: ', duet: 'Dueto: ' };
+
 type QueueProps = { items: QueueItem[]; meId?: string; host?: boolean; limit?: number; onRemove(id: string): void };
 
 export function Queue({ items, meId, host, limit = 50, onRemove }: QueueProps) {
+  const isMine = (item: QueueItem) => item.singers.some((s) => s.id === meId);
   return (
     <ol className="queue">
       {items.slice(0, limit).map((item) => (
-        <li key={item.id} aria-current={item.playerId === meId || undefined}>
+        <li key={item.id} aria-current={isMine(item) || undefined}>
           <span className="who">
-            <strong>{item.name}</strong>
-            <small>{item.title}</small>
+            <strong>{item.mode === 'duel' ? item.singers.map((s) => s.name).join(' x ') : namesOf(item.singers)}</strong>
+            <small>{MODE_LABEL[item.mode]}{item.title}</small>
           </span>
-          {(host || item.playerId === meId) && (
+          {(host || isMine(item)) && (
             <button className="plain" onClick={() => onRemove(item.id)} aria-label={`Tirar ${item.title} da fila`}>
               Tirar
             </button>
@@ -93,4 +96,25 @@ export function CountUp({ to }: { to: number }) {
     return () => cancelAnimationFrame(frame);
   }, [to]);
   return <span aria-label={String(to)}>{value}</span>;
+}
+
+const CONFETTI = ['#ffd21f', '#ff4b3e', '#ffffff', '#7fd8ff'];
+
+/** Posições fixas (sem sorteio) para servidor e navegador desenharem igual. */
+export function Confetti() {
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: 70 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            background: CONFETTI[i % CONFETTI.length],
+            animationDelay: `${((i * 53) % 100) / 40}s`,
+            animationDuration: `${2.6 + ((i * 29) % 20) / 10}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }

@@ -22,10 +22,12 @@ O app se atualiza sozinho: baixa a versão nova enquanto está aberto e instala 
 
 | | |
 |---|---|
-| Fila | Rodízio: quem cantou menos passa na frente. Até 5 músicas por pessoa. |
+| Fila | Rodízio: quem cantou menos passa na frente. Até 5 músicas pedidas por pessoa. |
 | Vez | 60 s para tocar em Cantar. Quem não aparece perde a vez uma vez; na segunda, sai da fila. |
-| Nota | 70% app + 30% votos (15 s para votar; quem cantou não vota). |
-| Ranking | Vale a melhor nota de cada um. |
+| Nota | 70% app + 30% votos (até 30 s para votar; quem cantou não vota). |
+| Duelo | A mesma música, um depois do outro. A galera vota em quem venceu; os 30% são divididos pelos votos. Quem não aparece perde por W.O. |
+| Dueto | Os dois juntos, cada um com seu celular. A nota do app é a média, e o resultado vale para a dupla. |
+| Ranking | Vale a melhor nota de cada um. *Encerrar a festa* mostra o pódio, e dá para continuar depois. |
 
 A nota do app é uma estimativa. O YouTube não informa a melodia, então ela mede quanto a pessoa cantou, a afinação e a firmeza da voz.
 

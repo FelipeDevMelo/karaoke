@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isHost, saveYoutubeKey, youtubeKey } from '@/lib/server';
-import { thumbUrl, type VideoResult } from '@/lib/youtube';
+import { karaokeFirst, thumbUrl, type VideoResult } from '@/lib/youtube';
 
 // Cada busca custa caro na cota diária do YouTube (cerca de 100 buscas/dia no plano gratuito),
 // então o mesmo termo só vai à API uma vez por dia.
@@ -89,12 +89,12 @@ async function search(raw: string) {
   }
   const data: { items?: { id: { videoId: string }; snippet: { title: string; channelTitle: string } }[] } =
     await res.json();
-  const results = (data.items ?? []).map(({ id, snippet }) => ({
+  const results = karaokeFirst((data.items ?? []).map(({ id, snippet }) => ({
     videoId: id.videoId,
     title: unescapeHtml(snippet.title),
     channel: unescapeHtml(snippet.channelTitle),
     thumb: thumbUrl(id.videoId),
-  }));
+  })));
 
   if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
   cache.set(q, { at: Date.now(), results });

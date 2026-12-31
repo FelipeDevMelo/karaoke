@@ -37,14 +37,17 @@ export function useParty(withIdentity: boolean) {
 
   useEffect(() => {
     if (!ready) return;
-    const abort = new AbortController();
+    const stop = new AbortController();
+    let request = new AbortController();
+    let retry = () => {};
     void (async () => {
       let v = 0;
-      while (!abort.signal.aborted) {
+      while (!stop.signal.aborted) {
+        request = new AbortController();
         try {
           const res = await fetch(`/api/state?v=${v}`, {
             headers: token ? { 'x-token': token } : {},
-            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30_000)]),
+            signal: AbortSignal.any([stop.signal, request.signal, AbortSignal.timeout(20_000)]),
           });
           if (!res.ok) throw new Error(String(res.status));
           const next: Snapshot = await res.json();
@@ -52,14 +55,34 @@ export function useParty(withIdentity: boolean) {
           setState(next);
           setOnline(true);
         } catch {
-          if (abort.signal.aborted) return;
-          setOnline(false);
+          if (stop.signal.aborted) return;
           v = 0;
-          await new Promise((r) => setTimeout(r, 1500));
+          if (request.signal.aborted) continue; // acordou: pede o estado de novo, sem esperar
+          setOnline(false);
+          await new Promise<void>((r) => {
+            retry = r;
+            setTimeout(r, 1500);
+          });
         }
       }
     })();
-    return () => abort.abort();
+
+    // Com a tela bloqueada a conexão morre em silêncio. Ao desbloquear, não dá para esperar ela expirar:
+    // a votação dura menos que isso.
+    const wake = () => {
+      if (document.visibilityState !== 'visible') return;
+      request.abort();
+      retry();
+    };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pageshow', wake);
+    window.addEventListener('online', wake);
+    return () => {
+      stop.abort();
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('pageshow', wake);
+      window.removeEventListener('online', wake);
+    };
   }, [ready, token]);
 
   const send: Send = useCallback(async (action) => {
@@ -99,13 +122,18 @@ export function useCountdown(ms: number, key: string) {
 }
 
 export const SUSPENSE_MS = 3200;
+/** Pódio: instante em que cada lugar aparece, do 3º ao 1º. */
+const PODIUM_MS = [2500, 6000, 11_000];
+export const podiumDelay = (place: number, count: number) => PODIUM_MS[3 - place]! - PODIUM_MS[3 - count]! + PODIUM_MS[0]!;
+/** Duelo: as notas aparecem e, um instante depois, o vencedor. */
+export const WINNER_MS = SUSPENSE_MS + 1700;
 
-/** A nota só aparece depois do rufar dos tambores, na TV e nos celulares. */
-export function useSuspense(id: string) {
+/** Vira true `ms` depois que `id` entra em cena. Mantém TV e celulares no mesmo suspense. */
+export function useReveal(id: string, ms: number) {
   const [revealed, setRevealed] = useState<string | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => setRevealed(id), SUSPENSE_MS);
+    const timer = setTimeout(() => setRevealed(id), ms);
     return () => clearTimeout(timer);
-  }, [id]);
+  }, [id, ms]);
   return revealed === id;
 }

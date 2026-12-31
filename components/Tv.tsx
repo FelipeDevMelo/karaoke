@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { SUSPENSE_MS, useCountdown, useParty, useSuspense, type Send } from '@/lib/client';
-import { drumroll, fanfare } from '@/lib/fanfare';
+import { SUSPENSE_MS, useCountdown, useParty, useReveal, type Send } from '@/lib/client';
+import { callJingle, drumroll, fanfare, voteBell } from '@/lib/fanfare';
 import { verdict } from '@/lib/score';
-import type { Performance, Snapshot, Stage } from '@/lib/types';
-import { CountUp, Mic, Queue, Ranking } from './shared';
+import { namesOf, onMic, REACTIONS, type Live, type Result, type Snapshot, type Stage } from '@/lib/types';
+import { breakdown, DuelResult, Split, Versus } from './Duel';
+import { PodiumScene } from './PodiumScene';
+import { Confetti, CountUp, Mic, Queue, Ranking } from './shared';
 import { YouTubePlayer } from './YouTubePlayer';
 
 export function Tv() {
@@ -44,11 +46,14 @@ export function Tv() {
   }
 
   const { stage } = state;
+  const duel = ('entry' in stage && stage.entry.mode === 'duel') || (stage.phase === 'result' && stage.result.mode === 'duel');
   return (
-    <main className={`tv ${stage.phase}`}>
+    <main className={`tv ${stage.phase} ${duel ? 'duel' : ''}`}>
       <Scene state={state} send={send} />
       <nav className="host" aria-label="Controles da TV">
-        {stage.phase !== 'idle' && <button onClick={() => send({ type: 'skip' })}>Pular</button>}
+        {stage.phase !== 'idle' && (
+          <button onClick={() => send({ type: 'skip' })}>{stage.phase === 'podium' ? 'Voltar pra festa' : 'Pular'}</button>
+        )}
         {!inApp && <button onClick={toggleFullscreen}>Tela cheia</button>}
         <button onClick={() => settings.current?.showModal()}>Configurar</button>
         {inApp && <button onClick={() => window.close()}>Sair</button>}
@@ -65,14 +70,19 @@ function Scene({ state, send }: { state: Snapshot; send: Send }) {
   const { stage } = state;
   switch (stage.phase) {
     case 'singing':
-      return <Singing key={stage.entry.id} state={state} stage={stage} send={send} />;
+      return <Singing key={`${stage.entry.id}-${stage.turn}`} state={state} stage={stage} send={send} />;
     case 'result':
-      return <Result key={stage.performance.id} performance={stage.performance} />;
+      return stage.result.mode === 'duel'
+        ? <DuelResult key={stage.result.id} result={stage.result} />
+        : <SoloResult key={stage.result.id} result={stage.result} />;
     case 'voting':
-      return <Voting stage={stage} />;
-    default:
-      return <Lobby state={state} send={send} />;
+      return <Voting key={stage.entry.id} stage={stage} />;
+    case 'podium':
+      return <PodiumScene podium={stage.podium} />;
+    case 'calling':
+      if (stage.entry.mode === 'duel') return <Versus key={`${stage.entry.id}-${stage.turn}`} stage={stage} send={send} />;
   }
+  return <Lobby state={state} send={send} />;
 }
 
 function Join({ url }: { url: string | null }) {
@@ -88,7 +98,7 @@ function Lobby({ state, send }: { state: Snapshot; send: Send }) {
   return (
     <div className="lobby">
       <section className="marquee">
-        {stage.phase === 'calling' ? <Calling stage={stage} send={send} />
+        {stage.phase === 'calling' ? <Calling key={stage.entry.id} stage={stage} send={send} />
           : stage.phase === 'notice' ? <h1 className="notice" role="status">{stage.text}</h1>
             : (
               <>
@@ -111,22 +121,33 @@ function Lobby({ state, send }: { state: Snapshot; send: Send }) {
             <Queue items={queue} host limit={4} onRemove={(id) => send({ type: 'remove', id })} />
           </>
         )}
-        <p className="crowd">{players === 1 ? '1 pessoa na festa' : `${players} pessoas na festa`}</p>
+        <div className="crowd">
+          <span>{players === 1 ? '1 pessoa na festa' : `${players} pessoas na festa`}</span>
+          {ranking.length > 0 && <button onClick={() => send({ type: 'podium' })}>Encerrar a festa</button>}
+        </div>
       </section>
     </div>
   );
 }
 
-function Calling({ stage, send }: { stage: Extract<Stage, { phase: 'calling' }>; send: Send }) {
-  const left = useCountdown(stage.remainingMs, stage.entry.id);
+type CallingStage = Extract<Stage, { phase: 'calling' }>;
+
+function Calling({ stage, send }: { stage: CallingStage; send: Send }) {
+  const { entry, ready } = stage;
+  const left = useCountdown(stage.remainingMs, entry.id);
+  useEffect(() => callJingle(), []);
+  const here = entry.singers.filter((s) => ready.includes(s.id));
   return (
     <>
-      <h1 role="status">{stage.entry.name}, é tua vez!</h1>
-      <p className="lead">{stage.entry.title}</p>
+      <h1 className={entry.mode === 'duet' ? 'pair' : undefined} role="status">
+        {entry.mode === 'duet' ? `${namesOf(entry.singers)}, é a vez de vocês!` : `${entry.singers[0]!.name}, é tua vez!`}
+      </h1>
+      <p className="lead">{entry.title}</p>
       <p className="lead">
-        Pega o microfone e toca em Cantar no celular. Faltam <b>{left}s</b>.{' '}
-        <button className="plain" onClick={() => send({ type: 'ready', id: stage.entry.id, listening: false })}>
-          Começar sem o celular
+        {here.length ? `${namesOf(here)} já tá no palco. Falta a dupla tocar em Cantar.` : 'Pega o microfone e toca em Cantar no celular.'}{' '}
+        Faltam <b>{left}s</b>.{' '}
+        <button className="plain" onClick={() => send({ type: 'ready', id: entry.id, listening: false })}>
+          {here.length ? 'Começar assim mesmo' : 'Começar sem o celular'}
         </button>
       </p>
     </>
@@ -135,23 +156,49 @@ function Calling({ stage, send }: { stage: Extract<Stage, { phase: 'calling' }>;
 
 const BARS = 9;
 
+function Meter({ level, label }: { level: number; label: string }) {
+  return (
+    <div className="gauge" aria-hidden="true">
+      <div className="meter">
+        {Array.from({ length: BARS }, (_, i) => (
+          <i key={i} className={level > i / BARS ? 'on' : ''} style={{ height: `${30 + (70 * i) / (BARS - 1)}%` }} />
+        ))}
+      </div>
+      <small>{label}</small>
+    </div>
+  );
+}
+
 function Singing({ state, stage, send }: { state: Snapshot; stage: Extract<Stage, { phase: 'singing' }>; send: Send }) {
-  const { entry, listening } = stage;
-  const [live, setLive] = useState<{ score: number | null; level: number }>({ score: null, level: 0 });
+  const { entry, turn, listening, toBeat } = stage;
+  const [voices, setVoices] = useState<Live['voices']>({});
+  const [reactions, setReactions] = useState<Live['reactions']>([]);
 
   useEffect(() => {
-    if (!listening) return;
+    let last = 0;
     const timer = setInterval(async () => {
       try {
-        setLive(await (await fetch('/api/live')).json());
+        const live: Live = await (await fetch(`/api/live?since=${last}`)).json();
+        last = live.last;
+        setVoices(live.voices);
+        if (live.reactions.length) setReactions((now) => [...now, ...live.reactions].slice(-30));
       } catch {
         // próxima leitura resolve
       }
-    }, 400);
+    }, 350);
     return () => clearInterval(timer);
-  }, [listening]);
+  }, []);
 
+  const singers = onMic(entry, turn);
+  const heard = singers.filter((s) => listening.includes(s.id));
+  const scores = heard.map((s) => voices[s.id]?.score ?? 0);
   const next = state.queue[0];
+  const rival = entry.singers[1 - turn];
+  const note = entry.mode === 'duel'
+    ? toBeat !== null ? `Duelo: ${rival!.name} fez ${toBeat}. Dá pra passar?`
+      : turn === 0 ? `Duelo: depois canta ${rival!.name}` : `Duelo contra ${rival!.name}`
+    : next ? `Depois: ${namesOf(next.singers)}` : 'Fila vazia: lê o QR Code e escolhe a próxima';
+
   return (
     <div className="singing-view">
       <YouTubePlayer
@@ -162,21 +209,25 @@ function Singing({ state, stage, send }: { state: Snapshot; stage: Extract<Stage
       />
       <footer>
         <div className="now">
-          <strong>{entry.name}</strong>
-          <small>{next ? `Depois: ${next.name}` : 'Fila vazia: lê o QR Code e escolhe a próxima'}</small>
+          <strong>{namesOf(singers)}</strong>
+          <small>{note}</small>
         </div>
-        {listening ? (
+        <div className="reactions" aria-hidden="true">
+          {reactions.map(({ n, kind }) => (
+            <span
+              key={n}
+              style={{ left: `${(n * 37) % 86}%` }}
+              onAnimationEnd={() => setReactions((now) => now.filter((r) => r.n !== n))}
+            >
+              {REACTIONS[kind]?.icon}
+            </span>
+          ))}
+        </div>
+        {heard.length ? (
           <>
-            <div className="gauge" aria-hidden="true">
-              <div className="meter">
-                {Array.from({ length: BARS }, (_, i) => (
-                  <i key={i} className={live.level > i / BARS ? 'on' : ''} style={{ height: `${30 + (70 * i) / (BARS - 1)}%` }} />
-                ))}
-              </div>
-              <small>Voz</small>
-            </div>
+            {heard.map((s) => <Meter key={s.id} level={voices[s.id]?.level ?? 0} label={heard.length > 1 ? s.name : 'Voz'} />)}
             <div className="gauge">
-              <b className="live">{live.score ?? 0}</b>
+              <b className="live">{Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}</b>
               <small>Nota</small>
             </div>
           </>
@@ -190,18 +241,29 @@ function Singing({ state, stage, send }: { state: Snapshot; stage: Extract<Stage
 }
 
 function Voting({ stage }: { stage: Extract<Stage, { phase: 'voting' }> }) {
-  const left = useCountdown(stage.remainingMs, stage.entry.id);
+  const { entry } = stage;
+  const left = useCountdown(stage.remainingMs, entry.id);
+  useEffect(() => voteBell(), []);
+  const count = `Vota pelo celular. ${stage.votes} de ${stage.voters} já votaram.`;
+  if (entry.mode === 'duel') {
+    return (
+      <Split singers={entry.singers} badge={String(left)} footer={count} title="Galera, quem levou esse duelo?">
+        {() => null}
+      </Split>
+    );
+  }
   return (
     <div className="center">
-      <h1 role="status">Galera, que nota {stage.entry.name} merece?</h1>
+      <h1 role="status">Galera, que nota {namesOf(entry.singers)} {entry.singers.length > 1 ? 'merecem' : 'merece'}?</h1>
       <p className="giant">{left}</p>
-      <p className="lead">Vota pelo celular. {stage.votes} de {stage.voters} já votaram.</p>
+      <p className="lead">{count}</p>
     </div>
   );
 }
 
-function Result({ performance: p }: { performance: Performance }) {
-  const revealed = useSuspense(p.id);
+function SoloResult({ result }: { result: Result }) {
+  const p = result.performances[0]!;
+  const revealed = useReveal(result.id, SUSPENSE_MS);
   useEffect(() => drumroll(SUSPENSE_MS), []);
   useEffect(() => {
     if (revealed && p.score !== null) fanfare(p.score);
@@ -210,21 +272,18 @@ function Result({ performance: p }: { performance: Performance }) {
   if (!revealed) {
     return (
       <div className="center">
-        <h1>E a nota de {p.name} é...</h1>
+        <h1>E a nota de {namesOf(p.singers)} é...</h1>
         <p className="giant shake" aria-hidden="true">?</p>
       </div>
     );
   }
   return (
     <div className="center revealed" role="status">
-      <h1>{p.name}</h1>
+      {(p.score ?? 0) >= 90 && <Confetti />}
+      <h1>{namesOf(p.singers)}</h1>
       <p className="giant">{p.score === null ? '--' : <CountUp to={p.score} />}</p>
       <p className="verdict">{verdict(p.score)}</p>
-      <p className="lead">
-        {p.app !== null && `App ${p.app}`}
-        {p.app !== null && p.crowd !== null && ' e '}
-        {p.crowd !== null && `galera ${p.crowd}`}
-      </p>
+      <p className="lead">{breakdown(p)}</p>
     </div>
   );
 }
@@ -232,7 +291,7 @@ function Result({ performance: p }: { performance: Performance }) {
 function Settings({ ref, send }: { ref: React.RefObject<HTMLDialogElement | null>; send: Send }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState<'points' | 'all' | null>(null);
 
   async function saveKey(form: FormData) {
     setBusy(true);
@@ -250,7 +309,7 @@ function Settings({ ref, send }: { ref: React.RefObject<HTMLDialogElement | null
   }
 
   return (
-    <dialog ref={ref} onClose={() => { setNote(''); setSure(false); }} aria-labelledby="settings-title">
+    <dialog ref={ref} onClose={() => { setNote(''); setSure(null); }} aria-labelledby="settings-title">
       <h2 id="settings-title">Configurar</h2>
       <form onSubmit={(e) => { e.preventDefault(); void saveKey(new FormData(e.currentTarget)); }}>
         <label htmlFor="key">Chave da busca do YouTube</label>
@@ -266,11 +325,14 @@ function Settings({ ref, send }: { ref: React.RefObject<HTMLDialogElement | null
       </form>
       <div className="row between">
         {sure ? (
-          <button className="danger" onClick={() => { void send({ type: 'reset' }); ref.current?.close(); }}>
-            Apagar ranking e fila mesmo
+          <button className="danger" onClick={() => { void send({ type: 'reset', queue: sure === 'all' }); ref.current?.close(); }}>
+            {sure === 'all' ? 'Apagar ranking e fila mesmo' : 'Apagar todos os pontos mesmo'}
           </button>
         ) : (
-          <button className="plain" onClick={() => setSure(true)}>Começar festa nova</button>
+          <>
+            <button className="plain" onClick={() => setSure('points')}>Zerar só os pontos</button>
+            <button className="plain" onClick={() => setSure('all')}>Começar festa nova</button>
+          </>
         )}
         <button className="plain" onClick={() => ref.current?.close()}>Fechar</button>
       </div>
