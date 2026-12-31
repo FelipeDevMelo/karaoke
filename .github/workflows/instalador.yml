@@ -23,6 +23,23 @@ jobs:
         run: node scripts/smoke.mjs dist/win-unpacked/Karaoke.exe
         env:
           KARAOKE_SEM_TUNEL: '1'
+      - name: Instalar e abrir o app instalado
+        shell: pwsh
+        env:
+          KARAOKE_SEM_TUNEL: '1'
+        run: |
+          $setup = Start-Process dist/Karaoke-Instalador.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Instalador saiu com codigo $($setup.ExitCode)" }
+          $app = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Karaoke.exe | Select-Object -First 1
+          if (-not $app) { throw 'Karaoke.exe nao foi instalado' }
+          Write-Host "Instalado em $($app.FullName)"
+          node scripts/smoke.mjs $app.FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Karaoke-Sem-Instalar
+          path: dist/win-unpacked
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: Karaoke-Instalador

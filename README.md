@@ -5,6 +5,7 @@ Karaokê de festa. O PC toca na TV, e os celulares escolhem a música, escutam a
 ## Usar na festa
 
 1. Abre o `Karaoke-Instalador.exe` (só na primeira vez). O Windows pode avisar que o app não é assinado: **Mais informações > Executar assim mesmo**.
+   Salva na pasta Downloads e abre de lá: direto do WhatsApp ou de dentro do `.zip` ele falha com "Error launching installer".
 2. Liga o PC na TV por HDMI e abre o **Karaokê** na área de trabalho.
 3. Liga o microfone direto na caixa de som.
 4. A galera lê o QR Code e entra.
